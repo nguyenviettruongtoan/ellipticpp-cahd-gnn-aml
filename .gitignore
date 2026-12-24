@@ -1,0 +1,8 @@
+data/
+*.pt
+*.npz
+__pycache__/
+.pytest_cache/
+node_modules/
+.env*
+*.log

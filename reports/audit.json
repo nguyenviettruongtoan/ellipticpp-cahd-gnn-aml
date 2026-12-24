@@ -1,0 +1,105 @@
+{
+  "wallet_rows": 1268260,
+  "addresses": 822942,
+  "unknown": 557588,
+  "tx": 203769,
+  "incidences": 1314241,
+  "versions": 920691,
+  "missing_raw": 0,
+  "discarded": {
+    "num_txs_as_sender": "lifetime candidate",
+    "num_txs_as receiver": "lifetime candidate",
+    "first_block_appeared_in": "unverified window",
+    "last_block_appeared_in": "lifetime candidate",
+    "lifetime_in_blocks": "lifetime candidate",
+    "total_txs": "lifetime candidate",
+    "first_sent_block": "unverified window",
+    "first_received_block": "unverified window",
+    "num_timesteps_appeared_in": "lifetime candidate",
+    "btc_transacted_total": "lifetime candidate",
+    "btc_transacted_min": "unverified window",
+    "btc_transacted_max": "unverified window",
+    "btc_transacted_mean": "unverified window",
+    "btc_transacted_median": "unverified window",
+    "btc_sent_total": "lifetime candidate",
+    "btc_sent_min": "unverified window",
+    "btc_sent_max": "unverified window",
+    "btc_sent_mean": "unverified window",
+    "btc_sent_median": "unverified window",
+    "btc_received_total": "lifetime candidate",
+    "btc_received_min": "unverified window",
+    "btc_received_max": "unverified window",
+    "btc_received_mean": "unverified window",
+    "btc_received_median": "unverified window",
+    "fees_total": "lifetime candidate",
+    "fees_min": "unverified window",
+    "fees_max": "unverified window",
+    "fees_mean": "unverified window",
+    "fees_median": "unverified window",
+    "fees_as_share_total": "lifetime candidate",
+    "fees_as_share_min": "unverified window",
+    "fees_as_share_max": "unverified window",
+    "fees_as_share_mean": "unverified window",
+    "fees_as_share_median": "unverified window",
+    "blocks_btwn_txs_total": "lifetime candidate",
+    "blocks_btwn_txs_min": "unverified window",
+    "blocks_btwn_txs_max": "unverified window",
+    "blocks_btwn_txs_mean": "unverified window",
+    "blocks_btwn_txs_median": "unverified window",
+    "blocks_btwn_input_txs_total": "lifetime candidate",
+    "blocks_btwn_input_txs_min": "unverified window",
+    "blocks_btwn_input_txs_max": "unverified window",
+    "blocks_btwn_input_txs_mean": "unverified window",
+    "blocks_btwn_input_txs_median": "unverified window",
+    "blocks_btwn_output_txs_total": "lifetime candidate",
+    "blocks_btwn_output_txs_min": "unverified window",
+    "blocks_btwn_output_txs_max": "unverified window",
+    "blocks_btwn_output_txs_mean": "unverified window",
+    "blocks_btwn_output_txs_median": "unverified window",
+    "num_addr_transacted_multiple": "unverified window",
+    "transacted_w_address_total": "lifetime candidate",
+    "transacted_w_address_min": "unverified window",
+    "transacted_w_address_max": "unverified window",
+    "transacted_w_address_mean": "unverified window",
+    "transacted_w_address_median": "unverified window"
+  },
+  "total_exceeds_observed": 96526,
+  "splits": {
+    "train": {
+      "Wallet": [
+        357937,
+        163526,
+        9377
+      ],
+      "Tx": [
+        106371,
+        26432,
+        3462
+      ]
+    },
+    "val": {
+      "Wallet": [
+        82915,
+        30275,
+        2199
+      ],
+      "Tx": [
+        18641,
+        6138,
+        559
+      ]
+    },
+    "test": {
+      "Wallet": [
+        116736,
+        57287,
+        2690
+      ],
+      "Tx": [
+        32193,
+        9449,
+        524
+      ]
+    }
+  }
+}
