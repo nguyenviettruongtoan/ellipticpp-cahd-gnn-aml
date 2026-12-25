@@ -5,6 +5,8 @@
   "tx": 203769,
   "incidences": 1314241,
   "versions": 920691,
+  "causal_feature_dim": 118,
+  "local_tx_features_used": 110,
   "missing_raw": 0,
   "discarded": {
     "num_txs_as_sender": "lifetime candidate",

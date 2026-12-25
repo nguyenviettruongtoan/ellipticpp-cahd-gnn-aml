@@ -1,3 +1,5 @@
+"""GNN baselines (GraphSAGE, GATv2, H2GCN, EvolveGCN-O) on identical causal inputs."""
+
 import torch
 from torch import nn
 from torch_geometric.nn import SAGEConv, GATv2Conv
@@ -22,14 +24,16 @@ def strict_two(b):
 
 
 class Network(nn.Module):
-    def __init__(self, name, d=24):
+    def __init__(self, name, in_dim=8, d=64):
         super().__init__()
         self.name = name
-        self.input = nn.Linear(8, d)
+        self.input = nn.Sequential(nn.Linear(in_dim, d), nn.LayerNorm(d), nn.ReLU())
         if name == "SAGE":
-            self.conv = SAGEConv(d, d)
+            self.conv1 = SAGEConv(d, d)
+            self.conv2 = SAGEConv(d, d)
         elif name == "GATv2":
-            self.conv = GATv2Conv(d, d)
+            self.conv1 = GATv2Conv(d, d // 2, heads=2, concat=True)
+            self.conv2 = GATv2Conv(d, d // 2, heads=2, concat=True)
         elif name == "EvolveGCN-O":
             self.initial = nn.Parameter(torch.eye(d))
             self.cell = nn.LSTMCell(d, d)
@@ -38,7 +42,7 @@ class Network(nn.Module):
         self.head = nn.Linear(d * (3 if name == "H2GCN" else 2), 2)
 
     def forward(self, b):
-        h = self.input(b.x).relu()
+        h = self.input(b.x)
         if self.name == "H2GCN":
             m = torch.cat(
                 [
@@ -55,11 +59,10 @@ class Network(nn.Module):
                 weight, state = self.cell(weight, (weight, state))
                 history.append(weight)
             pooled = (aggregate(h, b.edge_index) + h) / 2
-            m = torch.bmm(pooled[:, None, :], torch.stack(history)[b.time - 1]).squeeze(
-                1
-            )
+            m = torch.bmm(pooled[:, None, :], torch.stack(history)[b.time - 1]).squeeze(1)
         else:
-            m = self.conv(h, b.edge_index)
+            m1 = self.conv1(h, b.edge_index).relu()
+            m = self.conv2(m1, b.edge_index)
         return (
             self.head(torch.cat([h, m.relu()], 1))
             .gather(1, b.kind.long()[:, None])

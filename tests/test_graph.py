@@ -26,14 +26,19 @@ def test_split():
 
 def test_future_and_identity():
     tx, e, y = fixture()
-    graph, w = build(tx, e, y)
-    small, old = build(tx[:2], e[:4], y)
+    rng = np.random.default_rng(7)
+    tx_feat = rng.normal(size=(len(tx), 6)).astype(np.float32)
+
+    graph, w = build(tx, e, y, tx_features=tx_feat)
+    small, old = build(tx[:2], e[:4], y, tx_features=tx_feat[:2])
     pd.testing.assert_frame_equal(old, w[w.step == 1].reset_index(drop=True))
+    # Causal prefix features at t==1 must be bit-for-bit invariant to future t>1 events!
+    torch.testing.assert_close(graph.x[graph.time == 1], small.x)
     assert graph.eligible.sum() == 9
     assert graph.y[graph.eligible & ~graph.kind].tolist() == [1, 0, -1, 0, 1]
     src, dst = graph.edge_index
     assert (graph.time[src] <= graph.time[dst]).all()
-    model = CaHD().eval()
+    model = CaHD(in_dim=graph.x.shape[1], d=16).eval()
     torch.testing.assert_close(model(graph)[graph.time == 1], model(small))
     assert audit(
         ["last_timestep", "total_txs", "volume_total", "lifetime"]
@@ -66,7 +71,7 @@ def test_dro():
 def test_gradient(name):
     g, _ = build(*fixture())
     g.batch_size = 4
-    model = CaHD() if name == "Full" else Network(name)
+    model = CaHD(in_dim=g.x.shape[1], d=16) if name == "Full" else Network(name, in_dim=g.x.shape[1], d=16)
     loss = model(g).square().mean()
     if name == "Full":
         loss = loss + contrast(model, g)

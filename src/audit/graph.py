@@ -1,4 +1,9 @@
-"""One wallet version per observed bucket. Labels are never node inputs."""
+"""Causal temporal heterogeneous graph builder for Elliptic++ (Tx <-> Wallet).
+
+One wallet node version is created per (wallet, timestep) bucket so that
+every feature and edge obeys strict temporal causality (t_src <= t_dst).
+Labels are never used as node inputs.
+"""
 
 import numpy as np
 import pandas as pd
@@ -7,10 +12,12 @@ from torch_geometric.data import Data
 
 
 def split(t):
+    """Strict chronological split: Train <=34, Val 35-40, Locked Test 41-49."""
     return t <= 34, (t >= 35) & (t <= 40), (t >= 41) & (t <= 49)
 
 
 def prefix(events):
+    """Compute strictly causal cumulative structural statistics per (wallet, step)."""
     counts = (
         events.groupby(["wallet", "step", "side"])
         .size()
@@ -18,7 +25,7 @@ def prefix(events):
         .reindex(columns=[0, 1], fill_value=0)
     )
     counts.columns = ["spent", "received"]
-    w = counts.reset_index()
+    w = counts.reset_index().sort_values(["wallet", "step"], kind="mergesort").reset_index(drop=True)
     by = w.groupby("wallet", sort=False)
     w[["cum_out", "cum_in"]] = by[["spent", "received"]].cumsum()
     w["age"] = w.step - by.step.transform("first")
@@ -36,9 +43,61 @@ def encode(labels):
     )
 
 
-def build(tx, events, labels):
+def _standardize_train_only(tx_features, tx_steps):
+    """Standardize transaction features using strictly train (t <= 34) moments."""
+    arr = np.nan_to_num(np.asarray(tx_features, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+    train_mask = np.asarray(tx_steps) <= 34
+    if not train_mask.any():
+        train_mask = np.ones(len(arr), dtype=bool)
+    mean = arr[train_mask].mean(axis=0, keepdims=True)
+    std = arr[train_mask].std(axis=0, keepdims=True)
+    std = np.where(std < 1e-6, 1.0, std)
+    return np.clip((arr - mean) / std, -10.0, 10.0).astype(np.float32)
+
+
+def _causal_wallet_tx_prefix(events, w, tx_feat_std):
+    """Compute strictly causal prefix mean of incident local tx features up to step t."""
+    num_versions = len(w)
+    feat_dim = tx_feat_std.shape[1]
+    ids = pd.MultiIndex.from_frame(w[["wallet", "step"]]).get_indexer(
+        pd.MultiIndex.from_frame(events[["wallet", "step"]])
+    )
+    tx_idx = events["tx"].to_numpy()
+
+    # Sum incident transaction features within each (wallet, step) version
+    step_sum = np.zeros((num_versions, feat_dim), dtype=np.float64)
+    np.add.at(step_sum, ids, tx_feat_std[tx_idx])
+
+    # Cumulative sum strictly along chronological versions of each wallet
+    # Since `w` is sorted by (wallet, step), wallet boundaries are contiguous segments!
+    wallet_codes = pd.factorize(w["wallet"], sort=False)[0]
+    boundaries = np.flatnonzero(np.r_[True, wallet_codes[1:] != wallet_codes[:-1]])
+    cum_sum = np.cumsum(step_sum, axis=0)
+    if len(boundaries) > 1:
+        # Subtract cumulative sum immediately before each wallet's first version
+        offsets = np.zeros((len(boundaries), feat_dim), dtype=np.float64)
+        offsets[1:] = cum_sum[boundaries[1:] - 1]
+        seg_ids = np.repeat(np.arange(len(boundaries)), np.diff(np.r_[boundaries, num_versions]))
+        cum_sum -= offsets[seg_ids]
+
+    denom = np.maximum((w["cum_in"] + w["cum_out"]).to_numpy(dtype=np.float64)[:, None], 1.0)
+    return (cum_sum / denom).astype(np.float32)
+
+
+def build(tx, events, labels, tx_features=None):
+    """Build causal temporal heterogeneous graph.
+
+    Parameters
+    ----------
+    tx : DataFrame with columns ['step', 'label']
+    events : DataFrame with columns ['tx', 'wallet', 'side'] (side: 0=Addr->Tx, 1=Tx->Addr)
+    labels : Series mapping wallet address -> class (1=illicit, 2=licit, 3=unknown)
+    tx_features : optional ndarray of shape (len(tx), K) containing strictly local same-step
+                  transaction features (no future leakage).
+    """
     events = events.copy()
-    events["step"] = tx.step.to_numpy()[events.tx]
+    tx_steps = tx.step.to_numpy()
+    events["step"] = tx_steps[events.tx]
     w = prefix(events)
     n = len(tx)
     ids = pd.MultiIndex.from_frame(w[["wallet", "step"]]).get_indexer(
@@ -49,25 +108,36 @@ def build(tx, events, labels):
     b = events.tx.to_numpy()
     side = events.side.to_numpy()
     repeat = np.where(w.active > 1)[0] + n
-    # Include previous wallet state for transaction queries, even with one layer.
+    # Include previous wallet state for transaction queries
     hist = w.active.to_numpy()[ids] > 1
     src = np.r_[a, b, repeat - 1, a[hist] - 1]
     dst = np.r_[b, a, repeat, b[hist]]
     rel = np.r_[side, side + 2, np.full(len(repeat), 4), 5 + side[hist]]
-    t = np.r_[tx.step, w.step]
+    t = np.r_[tx_steps, w.step.to_numpy()]
     assert np.all(t[src] <= t[dst]) and t.min() >= 1 and t.max() <= 49
+
     degree = np.stack([np.bincount(b[side == s], minlength=n) for s in (0, 1)], axis=1)
-    x = np.zeros((len(t), 8), np.float32)
-    x[:n, :2] = degree
-    x[:n, 7] = 1
-    x[n:, :7] = w.iloc[:, 2:].to_numpy()
+    x_struct = np.zeros((len(t), 8), np.float32)
+    x_struct[:n, :2] = degree
+    x_struct[:n, 7] = 1.0
+    x_struct[n:, :7] = w.iloc[:, 2:9].to_numpy(dtype=np.float32)
+    x_struct = np.log1p(np.maximum(x_struct, 0.0))
+
+    if tx_features is not None:
+        tx_std = _standardize_train_only(tx_features, tx_steps)
+        w_prefix_feat = _causal_wallet_tx_prefix(events, w, tx_std)
+        x_extra = np.vstack([tx_std, w_prefix_feat])
+        x = np.hstack([x_struct, x_extra]).astype(np.float32)
+    else:
+        x = x_struct.astype(np.float32)
+
     y = np.r_[encode(tx.label), encode(w.wallet.map(labels))]
     graph = Data(
-        x=torch.from_numpy(np.log1p(x)),
+        x=torch.from_numpy(x),
         y=torch.from_numpy(y),
         time=torch.tensor(t, dtype=torch.long),
         kind=torch.arange(len(t)) < n,
-        eligible=torch.from_numpy(np.r_[np.ones(n, bool), w.active == 1]),
+        eligible=torch.from_numpy(np.r_[np.ones(n, bool), w.active.to_numpy() == 1]),
         edge_index=torch.tensor(np.stack([src, dst]), dtype=torch.long),
         edge_type=torch.tensor(rel, dtype=torch.long),
     )
@@ -75,7 +145,7 @@ def build(tx, events, labels):
 
 
 def shuffle(g, seed):
-    """Permute destinations within relation and both timestamps (multigraph)."""
+    """Maganti (2026) Edge-Shuffle Sanity Check: permute destinations within relation and timestamps."""
     rng = np.random.default_rng(seed)
     src, dst = g.edge_index.numpy()
     time = g.time.numpy()
