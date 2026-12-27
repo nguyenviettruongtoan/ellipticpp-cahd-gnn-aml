@@ -33,7 +33,7 @@ def select_local_tx_columns(columns):
     return local_cols
 
 
-def prepare(root):
+def prepare(root, include_tx_tx=True):
     root = Path(root)
 
     def read(name, **kwargs):
@@ -71,7 +71,7 @@ def prepare(root):
     local_tx_cols = select_local_tx_columns(tx_header)
     local_tx_mat = txraw[local_tx_cols].to_numpy(dtype=np.float32)
 
-    graph, w = build(tx, events, labels, tx_features=local_tx_mat)
+    graph, w = build(tx, events, labels, tx_features=local_tx_mat, include_tx_tx=include_tx_tx)
 
     # Save raw (leaky lifetime wallet + all tx) features strictly for the Leakage Audit baseline
     raw_index = raw.drop_duplicates(["address", "Time step"]).set_index(
@@ -92,6 +92,9 @@ def prepare(root):
         tx=len(tx),
         incidences=len(events),
         versions=len(w),
+        num_nodes=int(graph.num_nodes),
+        num_edges=int(graph.num_edges),
+        tx_tx_edges=int((graph.edge_type == 7).sum().item()),
         causal_feature_dim=int(graph.x.shape[1]),
         local_tx_features_used=len(local_tx_cols),
         missing_raw=int(aligned["class"].isna().sum()),
@@ -117,5 +120,7 @@ def prepare(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path, nargs="?", default=Path("data"))
+    parser.add_argument("--no-tx-tx", action="store_true", help="Disable induced causal Tx->Tx UTXO edges")
+    args = parser.parse_args()
     Path("data").mkdir(exist_ok=True)
-    prepare(parser.parse_args().root)
+    prepare(args.root, include_tx_tx=(not args.no_tx_tx))

@@ -1,4 +1,5 @@
 data/
+backups/
 *.pt
 *.npz
 __pycache__/

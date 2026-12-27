@@ -1,9 +1,12 @@
 """GNN baselines (GraphSAGE, GATv2, H2GCN, EvolveGCN-O) on identical causal inputs."""
 
+import warnings
 import torch
 from torch import nn
 from torch_geometric.nn import SAGEConv, GATv2Conv
 from torch_geometric.utils import scatter
+
+warnings.filterwarnings("ignore", message="Sparse CSR tensor support is in beta state")
 
 
 def aggregate(h, edge):

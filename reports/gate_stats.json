@@ -1,0 +1,52 @@
+{
+  "17": {
+    "L1_Tx-Tx": 0.24619,
+    "L1_Wallet->Tx": 0.30256,
+    "L1_Tx->Wallet": 0.10508,
+    "L1_Wallet-Wallet": 0.02453,
+    "L2_Tx-Tx": 0.23431,
+    "L2_Wallet->Tx": 0.27304,
+    "L2_Tx->Wallet": 0.08639,
+    "L2_Wallet-Wallet": 0.026
+  },
+  "29": {
+    "L1_Tx-Tx": 0.28956,
+    "L1_Wallet->Tx": 0.28848,
+    "L1_Tx->Wallet": 0.10102,
+    "L1_Wallet-Wallet": 0.01963,
+    "L2_Tx-Tx": 0.33402,
+    "L2_Wallet->Tx": 0.23446,
+    "L2_Tx->Wallet": 0.08161,
+    "L2_Wallet-Wallet": 0.02148
+  },
+  "41": {
+    "L1_Tx-Tx": 0.21497,
+    "L1_Wallet->Tx": 0.27672,
+    "L1_Tx->Wallet": 0.09575,
+    "L1_Wallet-Wallet": 0.02132,
+    "L2_Tx-Tx": 0.27823,
+    "L2_Wallet->Tx": 0.27632,
+    "L2_Tx->Wallet": 0.11386,
+    "L2_Wallet-Wallet": 0.02315
+  },
+  "53": {
+    "L1_Tx-Tx": 0.24947,
+    "L1_Wallet->Tx": 0.28687,
+    "L1_Tx->Wallet": 0.10402,
+    "L1_Wallet-Wallet": 0.02438,
+    "L2_Tx-Tx": 0.29909,
+    "L2_Wallet->Tx": 0.30806,
+    "L2_Tx->Wallet": 0.12525,
+    "L2_Wallet-Wallet": 0.02753
+  },
+  "67": {
+    "L1_Tx-Tx": 0.19928,
+    "L1_Wallet->Tx": 0.30073,
+    "L1_Tx->Wallet": 0.09684,
+    "L1_Wallet-Wallet": 0.02148,
+    "L2_Tx-Tx": 0.29802,
+    "L2_Wallet->Tx": 0.27146,
+    "L2_Tx->Wallet": 0.10484,
+    "L2_Wallet-Wallet": 0.02691
+  }
+}
